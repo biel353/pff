@@ -28,8 +28,17 @@ jobs:
           sed -i 's/| tail -1)"/| tail -1 || true)"/' setup.sh
           sed -i 's@unzip -o -j "$OUT/api.aar"  classes.jar -d libs >/dev/null@unzip -p "$OUT/api.aar"  classes.jar > libs/shizuku-api.jar@' setup.sh
           sed -i 's@unzip -o -j "$OUT/prov.aar" classes.jar -d libs >/dev/null@unzip -p "$OUT/prov.aar" classes.jar > libs/shizuku-provider.jar@' setup.sh
+          sed -i 's@^static const char\* DIR  = @static const char* DIRD = @' setup.sh
+          sed -i 's@mkdir(DIR, 0755)@mkdir(DIRD, 0755)@' setup.sh
+          sed -i 's@rmdir(DIR)@rmdir(DIRD)@' setup.sh
+          sed -i 's@^#include <cstdio>$@#include <cstdio>\n#include <cstdint>@' setup.sh
+          sed -i 's/\blogf(/plog(/g' setup.sh
+          sed -i 's@"$M/androidx/annotation@"https://dl.google.com/dl/android/maven2/androidx/annotation@' setup.sh
           grep -q 'tail -1 || true)"' setup.sh
           grep -q 'shizuku-api.jar' setup.sh
+          grep -q 'DIRD' setup.sh
+          grep -q 'cstdint' setup.sh
+          grep -q 'plog' setup.sh
           echo "patches ok"
       - name: Build APK
         run: chmod +x setup.sh && ./setup.sh
