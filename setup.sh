@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
 
     private String shz(String c) {
         try {
-            Process p = Shizuku.newProcess(new String[]{"sh", "-c", c}, null, null);
+            java.lang.reflect.Method m = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class); m.setAccessible(true); Process p = (Process) m.invoke(null, new Object[]{new String[]{"sh", "-c", c}, null, null});
             String o = new BufferedReader(new InputStreamReader(p.getInputStream())).readLine();
             p.waitFor();
             return o == null ? "" : o.trim();
