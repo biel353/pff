@@ -397,3 +397,47 @@ SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
 PLAT="$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)"
 NDK="$(ls -d "$SDK"/ndk/* 2>/dev/null | sort -V | tail -1)"
+[ -n "${BT:-}" ] && [ -n "${PLAT:-}" ] && [ -n "${NDK:-}" ] || {
+  echo "sdkmanager \"build-tools;35.0.0\" \"platforms;android-35\" \"ndk;27.0.12077973\""; exit 1; }
+
+TC="$NDK/build/cmake/android.toolchain.cmake"; JAR="$PLAT/android.jar"
+OUT=build; rm -rf "$OUT" libs app/src/main/assets
+mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" libs app/src/main/assets
+
+M=https://repo1.maven.org/maven2
+curl -fsSL -o "$OUT/api.aar"  "$M/dev/rikka/shizuku/api/13.1.5/api-13.1.5.aar"
+curl -fsSL -o "$OUT/prov.aar" "$M/dev/rikka/shizuku/provider/13.1.5/provider-13.1.5.aar"
+curl -fsSL -o libs/annot.jar  "$M/androidx/annotation/annotation/1.7.1/annotation-1.7.1.jar" || true
+unzip -o -j "$OUT/api.aar"  classes.jar -d libs >/dev/null
+unzip -o -j "$OUT/prov.aar" classes.jar -d libs >/dev/null
+
+for abi in arm64-v8a armeabi-v7a; do
+  cmake -S daemon -B "$OUT/d-$abi" -DCMAKE_TOOLCHAIN_FILE="$TC" \
+    -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release >/dev/null
+  cmake --build "$OUT/d-$abi" -j >/dev/null
+done
+cp "$OUT/d-arm64-v8a/precisionff"   app/src/main/assets/libaudiofl64
+cp "$OUT/d-armeabi-v7a/precisionff" app/src/main/assets/libaudiofl32
+
+"$BT/aapt2" compile --dir app/src/main/res -o "$OUT/res.zip"
+"$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" \
+  --manifest app/src/main/AndroidManifest.xml -A app/src/main/assets \
+  --java "$OUT/gen" "$OUT/res.zip"
+
+CP="$JAR:$(ls libs/*.jar | tr '\n' ':')"
+javac -nowarn -source 17 -target 17 -bootclasspath "$JAR" -classpath "$CP" \
+  -d "$OUT/classes" $(find app/src/main/java "$OUT/gen" -name '*.java')
+
+"$BT/d8" --lib "$JAR" --min-api 26 --output "$OUT/dex" \
+  $(find "$OUT/classes" -name '*.class') $(ls libs/*.jar)
+
+cp "$OUT/base.apk" "$OUT/u.apk"; (cd "$OUT/dex" && zip -q "../u.apk" classes.dex)
+"$BT/zipalign" -f -p 4 "$OUT/u.apk" "$OUT/a.apk"
+
+KS="$HOME/.pff.keystore"
+[ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -alias pff -keyalg RSA -keysize 2048 \
+  -validity 10000 -storepass pff123 -keypass pff123 -dname "CN=PFF" >/dev/null 2>&1
+
+"$BT/apksigner" sign --ks "$KS" --ks-pass pass:pff123 --key-pass pass:pff123 \
+  --out PrecisionFF.apk "$OUT/a.apk"
+echo "APK: $(pwd)/PrecisionFF.apk"
