@@ -34,11 +34,13 @@ jobs:
           sed -i 's@^#include <cstdio>$@#include <cstdio>\n#include <cstdint>@' setup.sh
           sed -i 's/\blogf(/plog(/g' setup.sh
           sed -i 's@"$M/androidx/annotation@"https://dl.google.com/dl/android/maven2/androidx/annotation@' setup.sh
+          sed -i 's@ -bootclasspath "$JAR"@@' setup.sh
           grep -q 'tail -1 || true)"' setup.sh
           grep -q 'shizuku-api.jar' setup.sh
           grep -q 'DIRD' setup.sh
           grep -q 'cstdint' setup.sh
           grep -q 'plog' setup.sh
+          grep -q 'target 17 -classpath' setup.sh
           echo "patches ok"
       - name: Build APK
         run: chmod +x setup.sh && ./setup.sh
